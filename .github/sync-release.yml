@@ -1,0 +1,66 @@
+name: Sync upstream & auto-tag
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"     # chaque lundi à 4 h
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync-and-tag:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: alams154/music-assistant-alexa-skill-prototype
+
+    steps:
+      # 1. Récupérer les nouveautés du dépôt d'origine (pas sur un simple push)
+      - name: Synchroniser avec le dépôt d'origine
+        id: sync
+        if: github.event_name != 'push'
+        run: |
+          BEFORE=$(gh api "repos/${{ github.repository }}/commits/master" --jq .sha)
+          gh repo sync "${{ github.repository }}" --source "$UPSTREAM" --branch master || true
+          AFTER=$(gh api "repos/${{ github.repository }}/commits/master" --jq .sha)
+          echo "changed=$([ "$BEFORE" != "$AFTER" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      # Un push fait par GITHUB_TOKEN ne redéclenche pas docker.yml :
+      # on reconstruit :latest explicitement si la synchro a apporté du nouveau
+      - name: Reconstruire :latest après synchro
+        if: steps.sync.outputs.changed == 'true'
+        run: gh workflow run docker.yml --ref master
+
+      - name: Checkout (historique complet + tags)
+        uses: actions/checkout@v7
+        with:
+          ref: master
+          fetch-depth: 0
+
+      # 2. Créer un tag si le fichier VERSION annonce une version pas encore taguée
+      - name: Lire la version
+        id: ver
+        run: |
+          V=$(tr -d '[:space:]' < VERSION)
+          V="v${V#v}"
+          echo "tag=$V" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Tagger, construire et publier la release
+        if: steps.ver.outputs.exists == 'false'
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+          gh workflow run docker.yml --ref "$TAG"
+          gh release create "$TAG" --title "$TAG" --generate-notes
