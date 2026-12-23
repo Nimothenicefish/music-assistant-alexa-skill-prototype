@@ -1,6 +1,6 @@
 services:
   music-assistant-skill:
-    image: ghcr.io/alams154/music-assistant-skill:latest
+    image: ghcr.io/nimothenicefish/music-assistant-alexa-skill-prototype:latest
     environment:
       - SKILL_HOSTNAME=<hostname> #required
       - MA_HOSTNAME=<hostname> #optional, if only using APL devices
