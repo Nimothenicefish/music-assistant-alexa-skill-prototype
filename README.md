@@ -99,6 +99,16 @@ Notes:
 - `SKILL_HOSTNAME` must refer to a public HTTPS endpoint reachable by Amazon; it is embedded in the skill manifest and used for endpoint validation.
 - If you override `PORT` or `DEBUG_PORT`, update the `ports` mapping in [docker-compose.yml](docker-compose.yml) accordingly (host:container).
 
+## Releases
+
+On every push to `master`, [`auto-release.yml`](.github/workflows/auto-release.yml) reads the commit messages since the last tag:
+
+- `major: ...` → major version (`v1.0.0` → `v2.0.0`)
+- `minor: ...` → new feature (`v1.2.0` → `v1.3.0`)
+- `patch: ...` → fix (`v1.2.3` → `v1.2.4`)
+
+The highest level found wins; without any of these prefixes, no version is created. The workflow pushes the tag, creates the GitHub Release and starts [`docker-publish.yml`](.github/workflows/docker-publish.yml), which runs the tests and then publishes the image to GHCR.
+
 ## Basic Troubleshooting
 ### Status Page
 `/status`
