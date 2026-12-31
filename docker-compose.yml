@@ -19,7 +19,7 @@ services:
       - 5678:5678 # Must match DEBUG_PORT #optional
     volumes:
       - ./ask_data:/root/.ask
-    restart: no
+    restart: unless-stopped
     # Garde-fou pour le NAS : plafond de RAM, puis total RAM + swap (même valeur).
     mem_limit: 256m
     memswap_limit: 256m
