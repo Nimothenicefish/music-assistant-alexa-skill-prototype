@@ -20,6 +20,9 @@ services:
     volumes:
       - ./ask_data:/root/.ask
     restart: no
+    # Garde-fou pour le NAS : plafond de RAM, puis total RAM + swap (même valeur).
+    mem_limit: 256m
+    memswap_limit: 256m
 
 secrets:
   APP_USERNAME:
